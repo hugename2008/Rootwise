@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { Activity, CloudRain, Droplets, Leaf, Menu, Sprout, Sun, Thermometer, Waves, Wifi, X, Zap, Bell, ChevronDown, CircleHelp, Gauge, Settings2, ArrowUpRight } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
@@ -73,6 +73,42 @@ export default function App() {
   const soil = liveData.soil;
   const status = useMemo(() => soil === null ? 'Awaiting soil data' : soil < 35 ? 'Needs water' : soil >= 55 ? 'Moisture good' : 'Moisture moderate', [soil]);
 
+  const cropAdvice = useMemo(() => {
+    const { soil, temperature, humidity, rain } = liveData;
+    const missing = [soil === null && "soil moisture", temperature === null && "temperature", humidity === null && "humidity", rain === null && "rain status"].filter(Boolean);
+    if (missing.length) return { ready: false, missing, title: "More field data needed", summary: "Connect the Arduino and wait for all four readings before generating condition-based crop candidates.", crops: [] };
+    const temp = temperature;
+    const moisture = soil;
+    const raining = /detected|rain/i.test(rain) && !/no rain|not detected/i.test(rain);
+    let crops = [];
+    if (temp >= 27 && temp <= 38 && moisture < 35) {
+      crops = [
+        { name: "Pearl millet", reason: "A relatively drought-tolerant millet candidate for warm, dry conditions." },
+        { name: "Sorghum", reason: "A warm-season cereal that can tolerate lower soil moisture once established." },
+        { name: "Cowpea", reason: "A pulse candidate known for adapting to warm conditions and periods of limited moisture." }
+      ];
+    } else if (temp >= 20 && temp <= 34 && moisture >= 35 && moisture < 55) {
+      crops = [
+        { name: "Groundnut", reason: "A warm-season legume candidate; well-drained soil is important." },
+        { name: "Black gram", reason: "A short-duration pulse candidate for suitable warm-season conditions." },
+        { name: "Green gram", reason: "A short-duration pulse candidate; avoid waterlogging." }
+      ];
+    } else if (temp >= 22 && temp <= 34 && moisture >= 55) {
+      crops = [
+        { name: "Vegetable crops", reason: "Some warm-season vegetables may suit moist but well-drained beds; choose by local season." },
+        { name: "Banana", reason: "A moisture-demanding perennial candidate only where soil drainage and water supply are suitable." },
+        { name: "Rice", reason: "Consider only if local season, field type and reliable water availability support paddy cultivation." }
+      ];
+    } else {
+      crops = [
+        { name: "Pearl millet", reason: "A candidate to assess for warm or relatively dry conditions." },
+        { name: "Green gram", reason: "A short-duration pulse option to assess against local season and soil." },
+        { name: "Groundnut", reason: "A candidate where soil is well-drained and local planting conditions are suitable." }
+      ];
+    }
+    return { ready: true, missing: [], crops, raining, moisture, temp, humidity };
+  }, [liveData]);
+
   const nav = ['Overview', 'Field insights', 'Device setup'];
   return <div className="app-shell">
     <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
@@ -124,6 +160,14 @@ export default function App() {
             <Metric icon={Waves} label="Humidity" value={liveData.humidity === null ? "—" : liveData.humidity.toFixed(0)} unit="%" note={liveData.humidity === null ? "No data" : "Live Arduino"} tone="blue"/>
             <Metric icon={CloudRain} label="Rain sensor" value={liveData.rain || "—"} unit="" note={liveData.rain === null ? "No data" : "Live Arduino"} tone="slate"/>
           </div>
+          <section className="panel crop-recommendations">
+            <div className="panel-heading"><div><h3>Crop recommendations</h3><p>Preliminary candidates based on current field sensor conditions</p></div><span className="status-pill"><span/>{cropAdvice.ready ? "Sensor-based" : "Awaiting data"}</span></div>
+            {!cropAdvice.ready ? <div className="empty-chart">Recommendations will appear after these live readings arrive: {cropAdvice.missing.join(", ")}. Crop selection also needs local season, soil type and soil pH.</div> : <>
+              <div className="health-copy"><b>Current field assessment</b><p>{cropAdvice.temp.toFixed(1)}°C temperature, {cropAdvice.humidity.toFixed(0)}% humidity and {cropAdvice.moisture.toFixed(0)}% soil moisture. {cropAdvice.raining ? "Rain is currently detected; irrigation should remain off." : "Use the rain sensor as a current-condition indicator, not a rainfall forecast."}</p></div>
+              <div className="device-list">{cropAdvice.crops.map((crop, index) => <React.Fragment key={crop.name}><span><span className="device-symbol"><Sprout size={15}/></span><b>{index + 1}. {crop.name}</b></span><span className="device-demo">Candidate</span><span style={{gridColumn:"1 / -1",padding:"0 0 12px 35px",color:"var(--muted)",fontSize:13}}>{crop.reason}</span></React.Fragment>)}</div>
+              <div className="chart-foot"><span><i className="legend-good"/> Preliminary guidance only</span><span>Verify local agronomy before planting</span></div>
+            </>}
+          </section>
           <div className="dashboard-grid">
             <section className="panel moisture-panel"><div className="panel-heading"><div><h3>Live soil-moisture history</h3><p>Recent readings received during this session</p></div><span className="period-pill">Live session</span></div><div className="chart-legend"><span/> Soil moisture <b>{soil === null ? "—" : soil + "%"}</b></div><div className="chart">{history.length ? <ResponsiveContainer width="100%" height="100%"><AreaChart data={history} margin={{top:10,right:4,left:-26,bottom:0}}><CartesianGrid stroke="#edf0e9" vertical={false}/><XAxis dataKey="time" tickLine={false} axisLine={false} tick={{fill:'#89948a',fontSize:11}}/><YAxis domain={[0,100]} tickLine={false} axisLine={false} tick={{fill:'#89948a',fontSize:11}}/><Tooltip formatter={(v)=>[v + "%","Moisture"]}/><Area type="monotone" dataKey="moisture" stroke="#43865a" strokeWidth={2.5} fill="#dcebdd"/></AreaChart></ResponsiveContainer> : <div className="empty-chart">No soil readings received yet. Check the soil sensor connection and Arduino serial output.</div>}</div><div className="chart-foot"><span><i className="legend-low"/> Dry threshold <b>35%</b></span><span><i className="legend-good"/> Target <b>55%+</b></span></div></section>
             <section className="panel health-panel"><div className="panel-heading"><div><h3>Plant condition</h3><p>Arduino's current status message</p></div><span className="status-pill"><span/>{liveData.plant ? "Received" : "Awaiting data"}</span></div><div className="health-body"><div className="health-score"><Leaf size={22}/><strong>{liveData.plant || "—"}</strong><small>Plant status</small></div><div className="health-copy"><b>Rain protection</b><p>{liveData.rain || "Rain status not received yet."}</p><b>Last update</b><p>{lastUpdate || "No serial data received."}</p></div></div><div className="mode-control"><span>Water pump status</span><b>{liveData.pump || "Not reported"}</b></div></section>
