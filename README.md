@@ -13,6 +13,28 @@ ROOTWISE is a responsive dashboard for an Arduino-based crop monitoring prototyp
 - Shows a live soil-moisture trend collected during the current browser session.
 - Provides a responsive dashboard layout for laptop and mobile screens.
 
+## Arduino firmware
+
+The tested Arduino source is included at [`arduino/ROOTWISE_Arduino.ino`](arduino/ROOTWISE_Arduino.ino). It contains the pin assignments, sensor calibration values, LCD pages, automatic irrigation logic, relay and buzzer handling, USB serial reporting, and HC-05 command interface. The firmware is included as supplied; its tested control logic and calibration constants have not been changed in this repository update.
+
+### Arduino libraries
+
+Install these libraries through the Arduino IDE Library Manager before compiling:
+
+- DHT sensor library (Adafruit)
+- Adafruit Unified Sensor (dependency for the DHT library)
+- LiquidCrystal I2C
+
+`Wire.h` and `SoftwareSerial.h` are included with the Arduino AVR board package.
+
+### Uploading
+
+1. Open `arduino/ROOTWISE_Arduino.ino` in Arduino IDE.
+2. Select the correct Arduino Uno-compatible board and its USB port.
+3. Install the libraries listed above.
+4. Compile and upload the sketch.
+5. Open Serial Monitor at 9600 baud to inspect the sensor status output. Close Serial Monitor before connecting the website to the same USB port.
+
 ## Hardware
 
 1. Arduino Uno-compatible board
@@ -44,13 +66,17 @@ The page must be served from a secure context (the GitHub Pages HTTPS site quali
 The dashboard recognises one field per line, with labels matching these examples:
 
 ```text
+===== ROOTWISE =====
 Soil: 42%
 Temperature: 26.0
 Humidity: 68
 Rain: NO RAIN
-Plant: HEALTHY
+Plant: CONDITION OK
 Pump: OFF
+====================
 ```
+
+These labels match the current tested firmware's `printSerialStatus()` output. The Arduino sketch prints a status block approximately once per second at 9600 baud. The dashboard reads the soil, temperature, humidity, rain, plant and pump lines from that stream. The sketch also reports raw sensor values and mode over Bluetooth when the `STATUS` command is requested.
 
 The timestamp prefix added by Arduino IDE's Serial Monitor is ignored. Soil values are expected to be percentages from 0 to 100, not raw analog readings. The plant and pump fields are displayed as reported by the Arduino; the dashboard does not infer or send their state.
 
