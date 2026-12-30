@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { Activity, CloudRain, Droplets, Leaf, Menu, Sprout, Sun, Thermometer, Waves, Wifi, X, Zap, Bell, ChevronDown, CircleHelp, Gauge, Settings2, ArrowUpRight } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
@@ -20,7 +20,56 @@ export default function App() {
   const [mode, setMode] = useState('Automatic');
   const [pumpOn, setPumpOn] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [notice, setNotice] = useState('Demo dashboard · sample sensor readings');
+  const [notice, setNotice] = useState('Connect your Arduino over USB to display live readings.');
+  const [serialState, setSerialState] = useState('Disconnected');
+  const [liveData, setLiveData] = useState({ temperature: null, humidity: null, rain: null });
+  const readerRef = useRef(null);
+  const portRef = useRef(null);
+  const [lastUpdate, setLastUpdate] = useState('');
+  const connectSerial = async () => {
+    if (!navigator.serial) { setNotice('Use Chrome or Edge on your laptop for USB serial access.'); return; }
+    try {
+      setSerialState('Connecting…');
+      const port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 9600 });
+      portRef.current = port;
+      setSerialState('Connected');
+      setNotice('Arduino connected. Reading live sensor data.');
+      const reader = port.readable.getReader();
+      readerRef.current = reader;
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const result = await reader.read();
+        if (result.done) break;
+        buffer += decoder.decode(result.value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+        for (const raw of lines) {
+          const line = raw.replace(/^\s*\d{2}:\d{2}:\d{2}\.\d+\s*->\s*/, '').trim();
+          const t = line.match(/^Temperature:\s*(-?\d+(?:\.\d+)?)/i);
+          const h = line.match(/^Humidity:\s*(-?\d+(?:\.\d+)?)/i);
+          const r = line.match(/^Rain:\s*(.+)$/i);
+          if (t || h || r) {
+            setLiveData(prev => ({ ...prev, ...(t ? { temperature: Number(t[1]) } : {}), ...(h ? { humidity: Number(h[1]) } : {}), ...(r ? { rain: r[1].trim() } : {}) }));
+            setLastUpdate(new Date().toLocaleTimeString());
+          }
+        }
+      }
+    } catch (error) {
+      setSerialState('Disconnected');
+      if (error?.name !== 'NotFoundError') setNotice('Could not open serial port. Close Arduino Serial Monitor first, then retry.');
+    }
+  };
+  const disconnectSerial = async () => {
+    try {
+      if (readerRef.current) { await readerRef.current.cancel(); readerRef.current.releaseLock(); readerRef.current = null; }
+      if (portRef.current) { await portRef.current.close(); portRef.current = null; }
+    } catch {}
+    setSerialState('Disconnected');
+    setNotice('Arduino disconnected.');
+  };
+
   const [tab, setTab] = useState('Overview');
   const soil = 54;
   const status = useMemo(() => soil < 35 ? 'Needs water' : soil >= 55 ? 'Moisture good' : 'Moisture moderate', [soil]);
@@ -37,18 +86,18 @@ export default function App() {
     </aside>
 
     <main className="main">
-      <header className="topbar"><button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu size={21}/></button><div className="breadcrumb">Workspace <span>/</span> <b>{tab}</b></div><div className="top-actions"><span className="connection"><span/> Demo preview</span><button className="icon-button" aria-label="Notifications" onClick={() => setNotice('You are all caught up.') }><Bell size={19}/></button><div className="top-avatar">RW</div></div></header>
+      <header className="topbar"><button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu size={21}/></button><div className="breadcrumb">Workspace <span>/</span> <b>{tab}</b></div><div className="top-actions"><span className="connection"><span/> {serialState}</span><button className="serial-button" onClick={serialState === "Connected" ? disconnectSerial : connectSerial}>{serialState === "Connected" ? "Disconnect USB" : "Connect Arduino"}</button><button className="icon-button" aria-label="Notifications" onClick={() => setNotice('You are all caught up.') }><Bell size={19}/></button><div className="top-avatar">RW</div></div></header>
 
       <div className="content">
         <section className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> SMART FARMING, MADE SIMPLE</div><h1>Good day, <em>grower.</em></h1><p className="subheading">Here’s what’s happening in your field today.</p></div><div className="date-chip"><Sun size={17}/> Field overview <span>•</span> Today</div></section>
         <div className="notice"><span className="notice-dot"/>{notice}<button onClick={() => setNotice('Demo dashboard · sample sensor readings')} aria-label="Dismiss notice"><X size={15}/></button></div>
 
-        <section className="section-heading"><div><h2>Field conditions</h2><p>A quick look at your growing environment</p></div><span className="updated"><span/> SAMPLE DATA</span></section>
+        <section className="section-heading"><div><h2>Field conditions</h2><p>A quick look at your growing environment</p></div><span className="updated"><span/> {serialState === "Connected" ? "LIVE USB DATA" : "WAITING FOR USB"}</span></section>
         <div className="metrics-grid">
-          <Metric icon={Droplets} label="Soil moisture" value="54" unit="%" note="Near target" />
-          <Metric icon={Thermometer} label="Temperature" value="28" unit="°C" note="Air temperature" tone="orange"/>
-          <Metric icon={Waves} label="Humidity" value="67" unit="%" note="Air humidity" tone="blue"/>
-          <Metric icon={CloudRain} label="Rain sensor" value="Dry" unit="" note="No rain detected" tone="slate"/>
+          <Metric icon={Droplets} label="Soil moisture" value="Unverified" unit="" note="No soil available" />
+          <Metric icon={Thermometer} label="Temperature" value={liveData.temperature === null ? "—" : liveData.temperature.toFixed(1)} unit="°C" note={liveData.temperature === null ? "Waiting for data" : "Live Arduino"} tone="orange"/>
+          <Metric icon={Waves} label="Humidity" value={liveData.humidity === null ? "—" : liveData.humidity.toFixed(0)} unit="%" note={liveData.humidity === null ? "Waiting for data" : "Live Arduino"} tone="blue"/>
+          <Metric icon={CloudRain} label="Rain sensor" value={liveData.rain === null ? "—" : liveData.rain} unit="" note={liveData.rain === null ? "Waiting for data" : "Live Arduino"} tone="slate"/>
         </div>
 
         <div className="dashboard-grid">
