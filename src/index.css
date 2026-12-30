@@ -10,3 +10,15 @@
 .empty-chart{height:100%;display:grid;place-items:center;text-align:center;padding:20px;color:#9aa49b;font-size:11px;background:linear-gradient(180deg,#fbfcfa,#fff);border:1px dashed #e5ebe2;border-radius:8px}
 .notice:empty{display:none}
 @media(max-width:760px){.serial-button{padding:7px 9px;font-size:9px}.top-actions{gap:8px}.top-avatar{display:none}}
+
+
+/* Crop recommendation panel */
+.crop-recommendations{margin:0 0 16px;overflow:hidden}
+.crop-recommendations .panel-heading{margin-bottom:16px;gap:12px}
+.crop-assessment{padding:13px 15px;border-radius:9px;background:#f5f8f2;border:1px solid #e9f0e5}
+.crop-assessment b,.crop-note b{font-size:10px;color:#4e6d50}
+.crop-assessment p,.crop-note p{font-size:10px;line-height:1.65;color:#7d897e;margin:5px 0 0}
+.crop-recommendations .device-list{gap:9px 12px}
+.crop-recommendations .device-list>span b{font-size:10px;color:#4d6250}
+.crop-note{margin-top:14px;padding:12px 14px;border-top:1px solid #edf1eb;background:#fbfcfa;border-radius:8px}
+@media(max-width:760px){.crop-recommendations{padding:14px}.crop-recommendations .panel-heading{align-items:flex-start}.crop-recommendations .chart-foot{flex-wrap:wrap}}

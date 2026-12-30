@@ -82,6 +82,14 @@ The timestamp prefix added by Arduino IDE's Serial Monitor is ignored. Soil valu
 
 If your sketch uses different labels, update the parser in `src/App.jsx` to match the exact serial output.
 
+
+## Field insights and crop candidates
+
+The **Field insights** page includes preliminary crop candidates when the Arduino has supplied soil-moisture, temperature, humidity and rain readings. The current rule-based prototype uses temperature and soil-moisture bands to display broad candidate groups (for example, pearl millet, sorghum, pulses, groundnut or other locally conditional options). Rain is used as immediate field context, not as a forecast; humidity is displayed as context and is not currently used to rank crops.
+
+These suggestions are **not a validated agronomic recommendation engine** and do not establish that a crop is suitable for a particular plot. Sensor readings alone cannot determine crop suitability. Before planting, verify the local season, soil texture and depth, soil pH, drainage, water availability, variety, and local agricultural guidance. If a required live sensor reading is missing, the dashboard withholds the candidate list rather than inventing a reading.
+
+
 ## Phone support and Bluetooth limitation
 
 The dashboard layout works on phones, but the current live sensor connection is **USB Web Serial for supported desktop browsers**. The HC-05 uses Bluetooth Classic SPP. A normal mobile browser cannot directly read that serial Bluetooth connection through Web Bluetooth.
